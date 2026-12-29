@@ -1,0 +1,7 @@
+tools/
+in/
+out/
+*.apk
+*.dex
+*.p12
+*.jks

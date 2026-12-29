@@ -1,0 +1,77 @@
+name: port-samsung-apps
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NOTES_PKG: com.samsung.android.app.notes
+      MYFILES_PKG: com.sec.android.app.myfiles
+      # Samsung signing certificate SHA-256 of the official Galaxy Store builds
+      NOTES_CERT: 34df0e7a9f1cf1892e45c056b4973cd81ccf148a4050d11aea4ac5a65f900a42
+      MYFILES_CERT: 34df0e7a9f1cf1892e45c056b4973cd81ccf148a4050d11aea4ac5a65f900a42
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Tools
+        run: |
+          set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); echo "BT=$BT" >> $GITHUB_ENV
+          PL=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -1); echo "ANDROID_JAR=$PL/android.jar" >> $GITHUB_ENV
+          echo "build-tools: $BT  platform: $PL"
+          mkdir -p tools && echo "TOOLS=$PWD/tools" >> $GITHUB_ENV
+          curl -fsSL -o tools/baksmali.jar https://bitbucket.org/JesusFreke/smali/downloads/baksmali-2.5.2.jar
+          curl -fsSL -o tools/smali.jar https://bitbucket.org/JesusFreke/smali/downloads/smali-2.5.2.jar
+          sha256sum tools/*.jar
+      - name: Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/port.p12"
+          echo "KS=$RUNNER_TEMP/port.p12" >> $GITHUB_ENV
+      - name: Fetch official APKs from Galaxy Store and verify Samsung signature
+        run: |
+          set -e; mkdir -p in
+          python3 scripts/fetch.py "$NOTES_PKG" "$NOTES_CERT" in/notes.apk "$BT/apksigner"
+          python3 scripts/fetch.py "$MYFILES_PKG" "$MYFILES_CERT" in/myfiles.apk "$BT/apksigner"
+      - name: Port My Files
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          set -e; mkdir -p out
+          V=$(python3 -c "import json;print(json.load(open('in/myfiles.apk.json'))['versionName'])")
+          scripts/port.sh "$PWD/in/myfiles.apk" "$PWD/out/MyFiles-$V-port.apk" "$RUNNER_TEMP/w-myfiles" \
+            --lib-optional com.samsung.device
+          cp "$RUNNER_TEMP/w-myfiles/rewrite-report.json" out/myfiles-rewrite-report.json
+          cp "$RUNNER_TEMP/w-myfiles/check-report.json" out/myfiles-check-report.json
+          cp "$RUNNER_TEMP/w-myfiles/badging.txt" out/myfiles-badging.txt
+      - name: Port Samsung Notes
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          set -e
+          V=$(python3 -c "import json;print(json.load(open('in/notes.apk.json'))['versionName'])")
+          scripts/port.sh "$PWD/in/notes.apk" "$PWD/out/SamsungNotes-$V-port.apk" "$RUNNER_TEMP/w-notes" \
+            --lib-optional com.samsung.device
+          cp "$RUNNER_TEMP/w-notes/rewrite-report.json" out/notes-rewrite-report.json
+          cp "$RUNNER_TEMP/w-notes/check-report.json" out/notes-check-report.json
+          cp "$RUNNER_TEMP/w-notes/badging.txt" out/notes-badging.txt
+      - name: Checksums
+        run: |
+          cp PATCHES.md out/; cp in/*.json out/
+          (cd out && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          rm -f "$KS"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samsung-apps-port
+          path: out/
+          retention-days: 1
+          if-no-files-found: error
