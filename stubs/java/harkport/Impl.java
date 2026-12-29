@@ -71,6 +71,8 @@ public final class Impl {
         try { return pm.getApplicationIcon(ai); } catch (Throwable t) { return pm.getDefaultActivityIcon(); }
     }
 
+    /** View.getHoverPopupWindow() (Samsung): a popup object whose methods do nothing. */
+    public static android.widget.HoverPopupWindow hoverPopupWindow(View v) { return new android.widget.HoverPopupWindow(); }
     public static SemHoverPopupWindow hoverPopup(View v, boolean create) { return new SemHoverPopupWindow(v); }
 
     public static VibrationEffect createWaveform(int index, int repeat, android.os.VibrationEffect$SemMagnitudeType type) {

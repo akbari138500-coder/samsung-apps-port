@@ -46,11 +46,12 @@ jobs:
         run: |
           set -e; mkdir -p out
           V=$(python3 -c "import json;print(json.load(open('in/myfiles.apk.json'))['versionName'])")
-          scripts/port.sh "$PWD/in/myfiles.apk" "$PWD/out/MyFiles-$V-port.apk" "$RUNNER_TEMP/w-myfiles" \
-            --lib-optional com.samsung.device
+          scripts/port.sh "$PWD/in/myfiles.apk" "$PWD/out/MyFiles-$V-port.apk" "$RUNNER_TEMP/w-myfiles" myfiles \
+            --lib-optional com.samsung.device --app-icon mipmap/ic_launcher_my_files_oneui80
           cp "$RUNNER_TEMP/w-myfiles/rewrite-report.json" out/myfiles-rewrite-report.json
           cp "$RUNNER_TEMP/w-myfiles/check-report.json" out/myfiles-check-report.json
           cp "$RUNNER_TEMP/w-myfiles/badging.txt" out/myfiles-badging.txt
+          cp "$RUNNER_TEMP/w-myfiles/patches-report.json" out/myfiles-patches-report.json
       - name: Port Samsung Notes
         env:
           KS_PASS: ${{ secrets.KEYSTORE_PASS }}
@@ -59,16 +60,27 @@ jobs:
         run: |
           set -e
           V=$(python3 -c "import json;print(json.load(open('in/notes.apk.json'))['versionName'])")
-          scripts/port.sh "$PWD/in/notes.apk" "$PWD/out/SamsungNotes-$V-port.apk" "$RUNNER_TEMP/w-notes" \
+          scripts/port.sh "$PWD/in/notes.apk" "$PWD/out/SamsungNotes-$V-port.apk" "$RUNNER_TEMP/w-notes" notes \
             --lib-optional com.samsung.device
           cp "$RUNNER_TEMP/w-notes/rewrite-report.json" out/notes-rewrite-report.json
           cp "$RUNNER_TEMP/w-notes/check-report.json" out/notes-check-report.json
           cp "$RUNNER_TEMP/w-notes/badging.txt" out/notes-badging.txt
+          cp "$RUNNER_TEMP/w-notes/patches-report.json" out/notes-patches-report.json
       - name: Checksums
         run: |
           cp PATCHES.md out/; cp in/*.json out/
           (cd out && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
           rm -f "$KS"
+      - name: Reports on failure
+        if: failure()
+        run: |
+          mkdir -p fail && for a in myfiles notes; do for f in check-report.json rewrite-report.json patches-report.json; do cp "$RUNNER_TEMP/w-$a/$f" "fail/$a-$f" 2>/dev/null || true; done; done; ls fail
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: port-failure-reports
+          path: fail/
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         with:
           name: samsung-apps-port

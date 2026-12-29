@@ -46,14 +46,19 @@ OVERRIDES = {
  'Landroid/app/Activity;->semOverridePendingTransition(II)V': 'overridePendingTransition',
  'Landroid/view/ViewGroup$MarginLayoutParams;->semSetMarginsRelative(IIII)V': 'setMarginsRelative',
  'Landroid/view/inputmethod/InputMethodManager;->semIsInputMethodShown()Z': 'imeShown',
+ # Samsung additions to AOSP classes whose names do not start with "sem"
+ 'Landroid/view/View;->getHoverPopupWindow()Landroid/widget/HoverPopupWindow;': 'hoverPopupWindow',
 }
+# Samsung-only framework methods without the sem prefix (matched on any framework owner)
+NONSEM_METHODS = ('getHoverPopupWindow', 'setHoverPopupType')
 IMPL = 'Lharkport/Impl;'
 DEFAULTS = 'Lharkport/SemDefaults;'
 
-INV = re.compile(r'^(\s*)invoke-(virtual|super|direct|interface|static)(/range)? \{([^}]*)\}, (L[^;]+;)->(sem[A-Z]\w*)\(([^)]*)\)(\S+)\s*$')
+INV = re.compile(r'^(\s*)invoke-(virtual|super|direct|interface|static)(/range)? \{([^}]*)\}, (L[^;]+;)->(sem[A-Z]\w*|getHoverPopupWindow|setHoverPopupType)\(([^)]*)\)(\S+)\s*$')
 SEMVER = re.compile(r'^(\s*)sget (\S+), Landroid/os/Build\$VERSION;->SEM_\w+:I\s*$')
-CFG_GET = re.compile(r'^(\s*)iget (\S+), (\S+), Landroid/content/res/Configuration;->sem\w+:I\s*$')
-CFG_PUT = re.compile(r'^(\s*)iput (\S+), (\S+), Landroid/content/res/Configuration;->sem\w+:I\s*$')
+# Samsung int fields on AOSP classes: Configuration.sem*, WindowManager.LayoutParams.coverMode
+CFG_GET = re.compile(r'^(\s*)iget (\S+), (\S+), (?:Landroid/content/res/Configuration;->sem\w+|Landroid/view/WindowManager\$LayoutParams;->coverMode):I\s*$')
+CFG_PUT = re.compile(r'^(\s*)iput (\S+), (\S+), (?:Landroid/content/res/Configuration;->sem\w+|Landroid/view/WindowManager\$LayoutParams;->coverMode):I\s*$')
 UH = re.compile(r'^(\s*)sget-object (\S+), Landroid/os/UserHandle;->(SEM_\w+):Landroid/os/UserHandle;\s*$')
 LEFTOVER = re.compile(r'(L(?:android|java|dalvik|com/android)/[^;]+;)->((?:sem|SEM_)\w*)')
 
@@ -110,7 +115,7 @@ def main(root, defdir, report):
                 if not f.endswith('.smali'): continue
                 path = os.path.join(d, f)
                 src = open(path, encoding='utf8').read()
-                if 'sem' not in src and 'SEM_' not in src: continue
+                if 'sem' not in src and 'SEM_' not in src and 'HoverPopup' not in src and 'coverMode' not in src: continue
                 lines = src.split('\n'); mod = False
                 for i, ln in enumerate(lines):
                     m = INV.match(ln)

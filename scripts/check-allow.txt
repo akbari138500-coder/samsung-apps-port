@@ -1,0 +1,3 @@
+# Samsung classes/members allowed to stay unresolved: one per line, "<descriptor> <reason>".
+# check.py fails the build for any missing Samsung framework class or Samsung-only
+# framework member that is not listed here. Currently empty: everything is stubbed.
