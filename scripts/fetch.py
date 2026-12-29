@@ -33,13 +33,12 @@ def main():
                 if size and len(data) != int(size):
                     sys.exit('size mismatch %d != %s' % (len(data), size))
                 v = subprocess.run(signer + ['verify', '--print-certs', out], capture_output=True, text=True)
-                m = re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})', v.stdout)
-                if v.returncode != 0 or not m:
+                digs = sorted(set(re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})', v.stdout)))
+                m = re.match(r'(.*)', digs[0]) if len(digs) == 1 else None
+                if v.returncode != 0 or not m:  # none or more than one distinct signer
                     sys.exit('signature verification failed:\n' + v.stdout + v.stderr)
                 if m.group(1) != want.lower():
                     sys.exit('UNEXPECTED SIGNER for %s: %s (expected %s)' % (pkg, m.group(1), want))
-                if len(re.findall(r'Signer #\d+ certificate SHA-256', v.stdout)) != 1:
-                    sys.exit('more than one signer')
                 info = {'package': pkg, 'versionName': vn, 'versionCode': vc, 'device': dev, 'sdkVer': sdk,
                         'sha256': hashlib.sha256(data).hexdigest(), 'size': len(data), 'cert_sha256': m.group(1)}
                 json.dump(info, open(out + '.json', 'w'), indent=1)
