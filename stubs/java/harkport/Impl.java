@@ -79,6 +79,7 @@ public final class Impl {
 
     public static int identityInt(int i) { return i; }
     public static int audioStreamType(AudioManager am, int t) { return t; }
+    public static int audioStreamType(int t) { return t; }
     public static float situationVolume(AudioManager am, int a, int b) { return 1.0f; }
     public static SemWifiDisplayStatus wifiDisplayStatus(DisplayManager dm) { return new SemWifiDisplayStatus(); }
     public static void mediaSeekTo(MediaPlayer mp, int ms, int mode) { try { mp.seekTo(ms); } catch (Throwable ignored) {} }

@@ -9,7 +9,7 @@ public final class SemWindowManager {
     public boolean isFolded() { return false; }
     public void registerFoldStateListener(FoldStateListener l, Handler h) {}
     public void unregisterFoldStateListener(FoldStateListener l) {}
-    public boolean registerSystemKeyEvent(int key, ComponentName cn, int flags) { return false; }
+    public void registerSystemKeyEvent(int key, ComponentName cn, int flags) {}
     public void unregisterSystemKeyEvent(int key, ComponentName cn) {}
     public interface FoldStateListener {}
 }
